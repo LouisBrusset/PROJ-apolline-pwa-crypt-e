@@ -1,0 +1,21 @@
+# Fins de ligne normalisées (LF) pour tous les fichiers texte
+* text=auto eol=lf
+
+*.html          text diff=html
+*.js            text
+*.mjs           text
+*.json          text
+*.webmanifest   text
+*.toml          text
+*.rules         text
+*.md            text diff=markdown
+*.svg           text
+
+# Binaires
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.webp          binary
+*.ico           binary
+*.woff2         binary

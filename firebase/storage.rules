@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Règles Firebase Storage de « Bulle Secrète »
+//  (utile seulement si mediaBackend = "storage" dans firebase-config.js)
+//
+//  Chaque fichier est une photo/vidéo chiffrée en AES-GCM sur l'appareil :
+//  [IV 12 octets | chiffré | tag 16 octets]. Son nom est aléatoire, son type
+//  est forcé à application/octet-stream. Sans la phrase secrète, c'est du bruit.
+//
+//  Garde-fous :
+//   - pas de listing des dossiers ;
+//   - chemin et nom de fichier au format attendu ;
+//   - taille maximale (61 Mo) ;
+//   - ajout seul : ni remplacement, ni suppression.
+// ─────────────────────────────────────────────────────────────────────────────
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    match /media/{convId}/{mediaId} {
+      allow get: if convId.matches('^[0-9a-f]{64}$');
+      allow list: if false;
+
+      allow create: if convId.matches('^[0-9a-f]{64}$')
+        && mediaId.matches('^[A-Za-z0-9_-]{22}$')
+        && request.resource.size <= 61 * 1024 * 1024
+        && request.resource.contentType == 'application/octet-stream';
+
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,66 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Règles Firestore de « Bulle Secrète »
+//
+//  Principe : l'app n'a pas de comptes utilisateurs. La « clé d'entrée » d'une
+//  conversation est son identifiant : 64 caractères hexadécimaux dérivés de la
+//  phrase secrète (PBKDF2 600 000 itérations puis HKDF). Sans la phrase, on ne
+//  peut ni deviner cet identifiant, ni lister les conversations existantes.
+//
+//  Et même avec l'identifiant, on ne lit que du chiffré AES-GCM.
+//
+//  Ces règles ajoutent des garde-fous :
+//   - impossible de lister /conversations (pas de règle sur ce niveau) ;
+//   - impossible de faire des requêtes « collection group » ;
+//   - documents en AJOUT SEUL : ni modification, ni suppression ;
+//   - format strict et taille bornée (pas de stockage détourné).
+// ─────────────────────────────────────────────────────────────────────────────
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isConvId(id) {
+      return id.matches('^[0-9a-f]{64}$');
+    }
+
+    // Messages : { v: 1, iv: base64 12 octets, ct: base64 du chiffré, ts: heure serveur }
+    match /conversations/{convId}/messages/{msgId} {
+      allow get, list: if isConvId(convId);
+
+      allow create: if isConvId(convId)
+        && msgId.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['v', 'iv', 'ct', 'ts'])
+        && request.resource.data.keys().hasAll(['v', 'iv', 'ct', 'ts'])
+        && request.resource.data.v == 1
+        && request.resource.data.iv is string
+        && request.resource.data.iv.size() == 16
+        && request.resource.data.ct is string
+        && request.resource.data.ct.size() <= 60000
+        && request.resource.data.ts == request.time;   // horodatage imposé par le serveur
+
+      allow update, delete: if false;
+    }
+
+    // Morceaux de photos/vidéos chiffrées (uniquement si mediaBackend = "firestore")
+    match /conversations/{convId}/media/{mediaId}/chunks/{chunkId} {
+      allow get, list: if isConvId(convId);
+
+      allow create: if isConvId(convId)
+        && mediaId.matches('^[A-Za-z0-9_-]{22}$')
+        && chunkId.matches('^[0-9]{3}$')
+        && request.resource.data.keys().hasOnly(['i', 'n', 'd'])
+        && request.resource.data.keys().hasAll(['i', 'n', 'd'])
+        && request.resource.data.d is bytes
+        && request.resource.data.d.size() <= 716800        // 700 Kio par morceau
+        && request.resource.data.i is int
+        && request.resource.data.n is int
+        && request.resource.data.i >= 0
+        && request.resource.data.i < request.resource.data.n
+        && request.resource.data.n <= 50;
+
+      allow update, delete: if false;
+    }
+
+    // Tout le reste est interdit (comportement par défaut, rappelé pour la lisibilité).
+  }
+}

@@ -1,0 +1,33 @@
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+*~
+
+# Node (outils éventuels, l'app n'en a pas besoin)
+node_modules/
+npm-debug.log*
+
+# Netlify / Firebase CLI
+.netlify/
+.firebase/
+.firebaserc
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Secrets éventuels (l'app n'en utilise aucun : la config web Firebase n'est pas secrète)
+.env
+.env.*
+*.pem
+*-service-account*.json
+serviceAccountKey.json
+
+# Divers
+*.log
+tmp/
